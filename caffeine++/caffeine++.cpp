@@ -1,135 +1,133 @@
 #include "pch.h"
-#include <iostream>
+#include "args.h"
+
 #include <Windows.h>
-#include <signal.h>
-#include <time.h>
+
 #include <chrono>
-#include <thread>
+#include <csignal>
+#include <iostream>
 #include <string>
+#include <thread>
 
 using namespace std;
 
-HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
-CONSOLE_CURSOR_INFO cursorInfo;
+// Console state shared with the Ctrl+C handler
+HANDLE g_out = GetStdHandle(STD_OUTPUT_HANDLE);
+CONSOLE_CURSOR_INFO g_cursorInfo;
 
 
-void signal_handler(int signum) {
-	SetThreadExecutionState(ES_CONTINUOUS);
-	std::this_thread::sleep_for(std::chrono::seconds(1));
-	cursorInfo.bVisible = true;
-	SetConsoleCursorInfo(out, &cursorInfo);
-	exit(signum);
+volatile sig_atomic_t g_stopRequested = 0;
+sig_atomic_t g_exitStatus = EXIT_SUCCESS;
+
+void signalHandler(int signum)
+{
+	g_stopRequested = 1;
+	g_exitStatus = static_cast<sig_atomic_t>(signum);
 }
 
-void typeCharacter(char c) {
+void typeCharacter(char c)
+{
 	// Display the character
-	std::cout << c << std::flush;
+	cout << c << flush;
 
-	// Simulate key press
-	keybd_event(VkKeyScanA(c), 0, 0, 0);
+	const SHORT vkScan = VkKeyScanA(c);
+	if (vkScan == -1)
+	{
+		// No mapping for this character on the current layout... skip simulation
+		return;
+	}
+
+	const BYTE vk = static_cast<BYTE>(vkScan & 0xFF);
+	const bool needsShift = (vkScan & 0x0100) != 0;
+
+	// Simulate key press (with Shift if the character requires it)
+	if (needsShift)
+		keybd_event(VK_SHIFT, 0, 0, 0);
+	keybd_event(vk, 0, 0, 0);
 
 	// Pause for a short duration
-	std::this_thread::sleep_for(std::chrono::milliseconds(120));
+	this_thread::sleep_for(chrono::milliseconds(120));
 
 	// Simulate key release
-	keybd_event(VkKeyScanA(c), 0, KEYEVENTF_KEYUP, 0);
+	keybd_event(vk, 0, KEYEVENTF_KEYUP, 0);
+	if (needsShift)
+		keybd_event(VK_SHIFT, 0, KEYEVENTF_KEYUP, 0);
 }
 
-int main(int argc, char *argv[], char *envp[])
+int main(int argc, char* argv[])
 {
-	bool control_switch = 1;
-	time_t start, end;
-	start = time(NULL);
-	int elapsed;
-	double timer=0;
-	int mode = 0;
+	Options options;
 
-	if (argc > 5)
+	if (!parseArguments(argc, argv, options))
 	{
-		cout << "Wrong number of arguments.";
+		ShowWindow(GetConsoleWindow(), SW_NORMAL);
+		this_thread::sleep_for(chrono::milliseconds(1500));
 		return EXIT_FAILURE;
 	}
-	else if (argc > 1 and argc <= 6)
+
+	if (options.minimised)
+		ShowWindow(GetConsoleWindow(), SW_MINIMIZE);
+	if (options.hideConsole)
+		ShowWindow(GetConsoleWindow(), SW_HIDE);
+
+	// Hide cursor from cmd
+	GetConsoleCursorInfo(g_out, &g_cursorInfo);
+	g_cursorInfo.bVisible = false;
+	SetConsoleCursorInfo(g_out, &g_cursorInfo);
+
+	// Add signal interrupt
+	signal(SIGINT, signalHandler);
+
+	// Inform user
+	cout << "Caffeine++ is running" << endl;
+	cout << "Use Control-C to stop this service and restore previous state" << endl;
+
+	// Run Caffeine++
+	const time_t start = time(nullptr);
+
+	if (options.simulateKeypress)
 	{
-		for (int i = 1; i < argc; ++i)
+		system("cls");
+		while (!g_stopRequested)
 		{
-			if (argv[i] == string("-m") || argv[i] == string("-start-minimised"))
+			const int elapsed = static_cast<int>(difftime(time(nullptr), start));
+			if (options.timer > 0.0 && elapsed >= options.timer)
+				break;
+
+			SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED | ES_AWAYMODE_REQUIRED);
+
+			cout << "Caffeine++ is running" << endl;
+			cout << "Use Control-C to stop this service and restore previous state" << endl;
+
+			const string output = "\rElapsed " + to_string(elapsed) + " seconds";
+			for (char c : output)
 			{
-				ShowWindow(GetConsoleWindow(), SW_MINIMIZE);
+				if (GetConsoleWindow() == GetForegroundWindow())
+					typeCharacter(c);
 			}
-			else if (argv[i] == string("-t") || argv[i] == string("-timer"))
-			{
-				string input = argv[i + 1];
-				timer = atof(input.c_str());
-				i++;
-			}
-			else if (argv[i] == string("-i") || argv[i] == string("-hide-console"))
-			{
-				ShowWindow(GetConsoleWindow(), SW_HIDE);
-			}
-			else if (argv[i] == string("-k") || argv[i] == string("-simulate-keypress"))
-			{
-				mode = 1;
-			}
-			else
-			{
-				cout << "\rInvalid argument " << argv[i] <<", please try again.";
-				ShowWindow(GetConsoleWindow(), SW_NORMAL);
-				std::this_thread::sleep_for(std::chrono::milliseconds(1500));
-				return EXIT_FAILURE;
-			}
+
+			this_thread::sleep_for(chrono::seconds(2));
+			system("cls");
+		}
+	}
+	else
+	{
+		while (!g_stopRequested)
+		{
+			const int elapsed = static_cast<int>(difftime(time(nullptr), start));
+			cout << "\rElapsed " << elapsed << " seconds";
+			if (options.timer > 0.0 && elapsed >= options.timer)
+				break;
+
+			SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED | ES_AWAYMODE_REQUIRED);
+			this_thread::sleep_for(chrono::seconds(1));
 		}
 	}
 
-	// Hide Cursor from cmd
-	GetConsoleCursorInfo(out, &cursorInfo);
-	cursorInfo.bVisible = false;
-	SetConsoleCursorInfo(out, &cursorInfo);
-	
-	// Add signal interupt
-	signal(SIGINT, signal_handler);
+	// Stop keeping the system awake: clear the ES_*_REQUIRED flags
+	SetThreadExecutionState(ES_CONTINUOUS);
 
-	//Inform user
-	cout << "Caffeine++ is runnning" << endl;
-	cout << "Use Control-C to stop this service and restore previous state" << endl;
-	// Run Caffeine++
-	switch (mode) {
-		case 0:
-			while (control_switch) {
-				end = time(NULL);
-				elapsed = difftime(end, start);
-				cout << "\rElapsed " << elapsed << " seconds";
-				if (elapsed >= timer && timer > 0)
-					control_switch = 0;
-				SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED | ES_AWAYMODE_REQUIRED);
-			}
-			break;
-		case 1:
-			system("cls");  // Clear the console window before start typing
-			while (control_switch) {
-				end = time(NULL);
-				elapsed = difftime(end, start);
-				std::string output = "\rElapsed " + std::to_string(elapsed+1) + " seconds";
-				if (elapsed >= timer && timer > 0)
-					control_switch = 0;
-				SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED | ES_AWAYMODE_REQUIRED);
-				cout << "Caffeine++ is runnning" << endl;
-				cout << "Use Control-C to stop this service and restore previous state" << endl;
-				for (char c : output) {
-					if (GetConsoleWindow() == GetForegroundWindow()) {
-						// Type the character
-						typeCharacter(c);
-					}
-				}
-				std::this_thread::sleep_for(std::chrono::seconds(2));  // Pause for 1 second
-				system("cls");  // Clear the console window
-			}
-			break;
-		default:
-			cout << "\rI didn't forgot default..";
-		}
-	
-	cursorInfo.bVisible = true;
-	SetConsoleCursorInfo(out, &cursorInfo);
-	return EXIT_SUCCESS;
+	g_cursorInfo.bVisible = true;
+	SetConsoleCursorInfo(g_out, &g_cursorInfo);
+	return static_cast<int>(g_exitStatus);
 }
