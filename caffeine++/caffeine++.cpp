@@ -30,28 +30,16 @@ void typeCharacter(char c)
 	// Display the character
 	cout << c << flush;
 
-	const SHORT vkScan = VkKeyScanA(c);
-	if (vkScan == -1)
-	{
-		// No mapping for this character on the current layout... skip simulation
-		return;
-	}
-
-	const BYTE vk = static_cast<BYTE>(vkScan & 0xFF);
-	const bool needsShift = (vkScan & 0x0100) != 0;
-
-	// Simulate key press (with Shift if the character requires it)
-	if (needsShift)
-		keybd_event(VK_SHIFT, 0, 0, 0);
-	keybd_event(vk, 0, 0, 0);
-
-	// Pause for a short duration
+	// Typing-cadence pause for the typewriter effect
 	this_thread::sleep_for(chrono::milliseconds(120));
+}
 
-	// Simulate key release
-	keybd_event(vk, 0, KEYEVENTF_KEYUP, 0);
-	if (needsShift)
-		keybd_event(VK_SHIFT, 0, KEYEVENTF_KEYUP, 0);
+// Injects a real but harmless keystroke (F15) into the input stream.
+
+void simulateIdleKeyPress()
+{
+	keybd_event(VK_F15, 0, 0, 0);
+	keybd_event(VK_F15, 0, KEYEVENTF_KEYUP, 0);
 }
 
 int main(int argc, char* argv[])
@@ -105,6 +93,8 @@ int main(int argc, char* argv[])
 				if (GetConsoleWindow() == GetForegroundWindow())
 					typeCharacter(c);
 			}
+
+			simulateIdleKeyPress();
 
 			this_thread::sleep_for(chrono::seconds(2));
 			system("cls");
