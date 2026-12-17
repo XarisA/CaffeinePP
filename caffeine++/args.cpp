@@ -1,5 +1,6 @@
 #include "args.h"
 
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
 #include <string>
@@ -29,7 +30,7 @@ bool parseArguments(int argc, char* argv[], Options& options)
 			const double seconds = strtod(input.c_str(), &parseEnd);
 
 			const bool fullyParsed = parseEnd != nullptr && *parseEnd == '\0';
-			if (!fullyParsed || seconds <= 0.0)
+			if (!fullyParsed || !std::isfinite(seconds) || seconds <= 0.0)
 			{
 				cout << "Invalid value '" << input << "' for " << arg << ", expected: " << arg << " <positive seconds>" << endl;
 				return false;
