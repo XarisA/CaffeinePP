@@ -22,7 +22,7 @@ arguments:
 
 - Hide console can be used if you want to "start the program as a service" by placing a shortcut in the startup folder in Windows.
 - Simulate keypress is an option used simply as graphic animation and nothing more
-- Tray mode hides the console and puts an icon in the notification area. Right-click the icon to enable/disable Caffeine++ (a checkmark shows the current state) or to exit — exit also restores the normal power state. Double-click the icon to toggle. Steam above the cup means enabled, no steam means disabled. `-k` is ignored in tray mode.
+- Tray mode hides the console and puts an icon in the notification area. Double click the icon to toggle or alternatively right click to enable/disable or to exit. exit also restores the normal power state. Also the `-k` is ignored in tray mode.
 
 ### Examples
 
