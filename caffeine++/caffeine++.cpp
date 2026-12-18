@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "args.h"
 #include "caffeine_core.h"
+#include "tray.h"
 
 #include <Windows.h>
 
@@ -40,10 +41,22 @@ int main(int argc, char* argv[])
 
 	if (!parseArguments(argc, argv, options))
 	{
+		cout << "Run with -h to see the available arguments." << endl;
 		ShowWindow(GetConsoleWindow(), SW_NORMAL);
 		this_thread::sleep_for(chrono::milliseconds(1500));
 		return EXIT_FAILURE;
 	}
+
+	// -h: print the reference and quit
+	if (options.help)
+	{
+		printUsage();
+		return EXIT_SUCCESS;
+	}
+
+	// Tray owns the message loop and the core lifecycle
+	if (options.tray)
+		return runTray(options);
 
 	if (options.minimised)
 		ShowWindow(GetConsoleWindow(), SW_MINIMIZE);

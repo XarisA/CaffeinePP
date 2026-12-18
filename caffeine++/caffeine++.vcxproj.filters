@@ -27,6 +27,9 @@
     <ClInclude Include="caffeine_core.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="tray.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
@@ -41,6 +44,9 @@
     <ClCompile Include="caffeine_core.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="tray.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="caffeine++.rc">
@@ -49,6 +55,9 @@
   </ItemGroup>
   <ItemGroup>
     <Image Include="res\white_coffee_hot.ico">
+      <Filter>Resource Files</Filter>
+    </Image>
+    <Image Include="res\white_coffee_cold.ico">
       <Filter>Resource Files</Filter>
     </Image>
   </ItemGroup>

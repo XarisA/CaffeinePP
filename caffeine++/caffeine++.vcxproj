@@ -157,6 +157,7 @@
     <ClInclude Include="caffeine_core.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="resource.h" />
+    <ClInclude Include="tray.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="args.cpp">
@@ -167,6 +168,9 @@
     </ClCompile>
     <ClCompile Include="caffeine++.cpp" />
     <ClCompile Include="caffeine_core.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="tray.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="pch.cpp">
@@ -181,6 +185,7 @@
   </ItemGroup>
   <ItemGroup>
     <Image Include="res\white_coffee_hot.ico" />
+    <Image Include="res\white_coffee_cold.ico" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
