@@ -16,10 +16,13 @@ arguments:
   -t time,  -timer                 runs for a specific time in seconds
   -i,       -hide-console          hide cmd
   -k,       -simulate-keypress     Simulate key process in the console
+  -y,       -tray, --tray          run in the notification area (tray icon)
+  -h,       -help, --help          show the arguments help and exit
 ```
 
 - Hide console can be used if you want to "start the program as a service" by placing a shortcut in the startup folder in Windows.
 - Simulate keypress is an option used simply as graphic animation and nothing more
+- Tray mode hides the console and puts an icon in the notification area. Right-click the icon to enable/disable Caffeine++ (a checkmark shows the current state) or to exit — exit also restores the normal power state. Double-click the icon to toggle. Steam above the cup means enabled, no steam means disabled. `-k` is ignored in tray mode.
 
 ### Examples
 
@@ -39,6 +42,24 @@ arguments:
 
 ```cmd
 > caffeine++.exe -k
+```
+
+#### Run the app in the notification area
+
+```cmd
+> caffeine++.exe -y
+```
+
+#### Run the app in the notification area for an hour, then auto-pause
+
+```cmd
+> caffeine++.exe -y -t 3600
+```
+
+#### Show the arguments help
+
+```cmd
+> caffeine++.exe -h
 ```
 
 ## Command Line Arguments in Shortcut

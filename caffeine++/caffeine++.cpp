@@ -1,5 +1,7 @@
 #include "pch.h"
 #include "args.h"
+#include "caffeine_core.h"
+#include "tray.h"
 
 #include <Windows.h>
 
@@ -12,17 +14,16 @@
 using namespace std;
 
 // Console state shared with the Ctrl+C handler
-HANDLE g_out = GetStdHandle(STD_OUTPUT_HANDLE);
-CONSOLE_CURSOR_INFO g_cursorInfo;
-
-
-volatile sig_atomic_t g_stopRequested = 0;
-sig_atomic_t g_exitStatus = EXIT_SUCCESS;
-
-void signalHandler(int signum)
+namespace
 {
-	g_stopRequested = 1;
-	g_exitStatus = static_cast<sig_atomic_t>(signum);
+	CaffeineCore* g_activeCore = nullptr;
+
+	void signalHandler(int signum)
+	{
+		if (g_activeCore != nullptr)
+			g_activeCore->requestStop();
+		signal(signum, SIG_DFL);
+	}
 }
 
 void typeCharacter(char c)
@@ -34,24 +35,28 @@ void typeCharacter(char c)
 	this_thread::sleep_for(chrono::milliseconds(120));
 }
 
-// Injects a real but harmless keystroke (F15) into the input stream.
-
-void simulateIdleKeyPress()
-{
-	keybd_event(VK_F15, 0, 0, 0);
-	keybd_event(VK_F15, 0, KEYEVENTF_KEYUP, 0);
-}
-
 int main(int argc, char* argv[])
 {
 	Options options;
 
 	if (!parseArguments(argc, argv, options))
 	{
+		cout << "Run with -h to see the available arguments." << endl;
 		ShowWindow(GetConsoleWindow(), SW_NORMAL);
 		this_thread::sleep_for(chrono::milliseconds(1500));
 		return EXIT_FAILURE;
 	}
+
+	// -h: print the reference and quit
+	if (options.help)
+	{
+		printUsage();
+		return EXIT_SUCCESS;
+	}
+
+	// Tray owns the message loop and the core lifecycle
+	if (options.tray)
+		return runTray(options);
 
 	if (options.minimised)
 		ShowWindow(GetConsoleWindow(), SW_MINIMIZE);
@@ -59,31 +64,20 @@ int main(int argc, char* argv[])
 		ShowWindow(GetConsoleWindow(), SW_HIDE);
 
 	// Hide cursor from cmd
-	GetConsoleCursorInfo(g_out, &g_cursorInfo);
-	g_cursorInfo.bVisible = false;
-	SetConsoleCursorInfo(g_out, &g_cursorInfo);
+	HANDLE g_out = GetStdHandle(STD_OUTPUT_HANDLE);
+	CONSOLE_CURSOR_INFO cursorInfo;
+	GetConsoleCursorInfo(g_out, &cursorInfo);
+	cursorInfo.bVisible = false;
+	SetConsoleCursorInfo(g_out, &cursorInfo);
 
-	// Add signal interrupt
-	signal(SIGINT, signalHandler);
+	// Engine: owns the stay-awake loop; console supplies only the display
+	CaffeineCore core(options);
 
-	// Inform user
-	cout << "Caffeine++ is running" << endl;
-	cout << "Use Control-C to stop this service and restore previous state" << endl;
-
-	// Run Caffeine++
-	const time_t start = time(nullptr);
-
-	if (options.simulateKeypress)
+	core.onTick = [&g_out, &options](int elapsed)
 	{
-		system("cls");
-		while (!g_stopRequested)
+		if (options.simulateKeypress)
 		{
-			const int elapsed = static_cast<int>(difftime(time(nullptr), start));
-			if (options.timer > 0.0 && elapsed >= options.timer)
-				break;
-
-			SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED | ES_AWAYMODE_REQUIRED);
-
+			system("cls");
 			cout << "Caffeine++ is running" << endl;
 			cout << "Use Control-C to stop this service and restore previous state" << endl;
 
@@ -93,31 +87,27 @@ int main(int argc, char* argv[])
 				if (GetConsoleWindow() == GetForegroundWindow())
 					typeCharacter(c);
 			}
-
-			simulateIdleKeyPress();
-
-			this_thread::sleep_for(chrono::seconds(2));
-			system("cls");
 		}
-	}
-	else
-	{
-		while (!g_stopRequested)
+		else
 		{
-			const int elapsed = static_cast<int>(difftime(time(nullptr), start));
 			cout << "\rElapsed " << elapsed << " seconds";
-			if (options.timer > 0.0 && elapsed >= options.timer)
-				break;
-
-			SetThreadExecutionState(ES_CONTINUOUS | ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED | ES_AWAYMODE_REQUIRED);
-			this_thread::sleep_for(chrono::seconds(1));
 		}
-	}
+	};
 
-	// Stop keeping the system awake: clear the ES_*_REQUIRED flags
-	SetThreadExecutionState(ES_CONTINUOUS);
+	// Add signal interrupt
+	g_activeCore = &core;
+	signal(SIGINT, signalHandler);
 
-	g_cursorInfo.bVisible = true;
-	SetConsoleCursorInfo(g_out, &g_cursorInfo);
-	return static_cast<int>(g_exitStatus);
+	// Inform user
+	cout << "Caffeine++ is running" << endl;
+	cout << "Use Control-C to stop this service and restore previous state" << endl;
+
+	// Run Caffeine++
+	core.run();
+
+	// Restore cursor visibility before exiting
+	cursorInfo.bVisible = true;
+	SetConsoleCursorInfo(g_out, &cursorInfo);
+
+	return EXIT_SUCCESS;
 }
