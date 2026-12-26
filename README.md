@@ -4,7 +4,10 @@ Caffeine++ is a free, open-source console application written in C++ that can pr
 Basically, it prevents the screen from turning off and your computer from going to sleep.
 This application was developed as a command-line alternative to Linux caffeine on Windows.
 
-![caffeine++](https://github.com/XarisA/CaffeinePP/assets/3985557/8a838dab-e4cf-4b2b-a619-3d622bbe722b)
+| Tray app | CLI |
+|---|---|
+| <img width="145" height="103" alt="Caffeine_tray" src="https://github.com/user-attachments/assets/741181a0-8b2d-4b70-9ac4-7a6d47c5e21d" />|![caffeine++](https://github.com/XarisA/CaffeinePP/assets/3985557/8a838dab-e4cf-4b2b-a619-3d622bbe722b)|
+
 
 ## Command Line Arguments
 
